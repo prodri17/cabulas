@@ -1,6 +1,6 @@
 // Guarda a app no telemóvel para abrir sem internet.
 // Ao publicar uma versão nova, mude o número abaixo.
-const C = "cabulas-v1";
+const C = "cabulas-v2";
 const F = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
