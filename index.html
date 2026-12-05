@@ -79,6 +79,7 @@ ol.steps{padding-left:22px}ol.steps li{margin:8px 0}
 <div class="fab"><button id="bFoto" class="pri">Da foto</button><button id="bNova" class="pri">+ Nova</button></div>
 <div id="toast" role="status"></div>
 <input id="fileImg" type="file" accept="image/*" hidden>
+<input id="fileAI" type="file" accept="image/*" hidden>
 <input id="fileJson" type="file" accept="application/json,.json,.txt" hidden>
 
 <section id="view" class="sheet" aria-label="Cábula">
@@ -104,6 +105,7 @@ ol.steps{padding-left:22px}ol.steps li{margin:8px 0}
   <div class="sh"><button data-close>‹ Voltar</button></div>
   <div class="body">
     <h2>Cábula a partir de uma foto</h2>
+    <div id="pDirect" hidden><div class="f"><label for="pIns2">O que quer desta foto? (opcional)</label><input id="pIns2" class="big" placeholder="ex.: só os parâmetros do micropulso"></div><button id="pPick" class="pri" style="width:100%">Escolher foto e enviar ao Claude</button><p class="hint">Ou, sem gastar a chave, use os passos abaixo.</p></div>
     <ol class="steps">
       <li>Escreva, se quiser, o que pretende da foto:<div class="f"><input id="pIns" class="big" placeholder="ex.: só os parâmetros do micropulso"></div></li>
       <li><button id="pCopy" class="pri">Copiar pedido para o Claude</button></li>
@@ -123,6 +125,10 @@ ol.steps{padding-left:22px}ol.steps li{margin:8px 0}
     <h2>Google Drive</h2>
     <p id="mDrive">As cábulas ficam no ficheiro <b>cabulas.json</b> do seu Google Drive e neste aparelho (para funcionar sem internet).</p>
     <div class="row"><button id="mLink" class="pri">Ligar ao Google Drive</button><button id="mUnlink">Desligar</button></div>
+    <h2 style="margin-top:24px">Claude direto (opcional)</h2>
+    <p class="hint">Com uma chave da API da Anthropic (console.anthropic.com, paga à parte, cêntimos por pedido), as alterações e as fotos são feitas pelo Claude sem sair da app. A chave fica só neste aparelho. Sem chave, a app copia o pedido para colar no Claude.</p>
+    <div class="f"><label for="mKey">Chave da API</label><input id="mKey" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
+    <div class="row"><button id="mKeySave">Guardar chave</button><button id="mKeyDel">Apagar chave</button></div>
     <h2 style="margin-top:24px">Cópias e importação</h2>
     <div class="row"><button id="mExp" class="pri">Guardar cópia (ficheiro)</button><button id="mImpF">Importar ficheiro</button></div>
     <div class="f"><label for="mTx">Importar texto</label><textarea id="mTx" placeholder="Cole aqui a cópia de segurança da versão anterior ou uma resposta do Claude"></textarea></div>
@@ -183,7 +189,9 @@ function hide(){if(history.state)history.back();else shut()}
 function open(id){
   cur=cards.find(c=>c.id===id);if(!cur)return hide();
   $("#vFav").textContent=cur.fav?"★":"☆";$("#vFav").classList.toggle("fav",cur.fav);
-  $("#vBody").innerHTML=`<span class="gname" style="--g:${GC[cur.group]}">${esc(cur.group)}</span><h2>${esc(cur.title)}</h2>${content(cur)}<div class="meta">${cur.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>${cur.source?`<p class="src">Fonte: ${esc(cur.source)}</p>`:""}${cur.photo?`<details><summary>Ver foto original</summary><img class="ph" alt="Foto original" src="${cur.photo}"></details>`:""}`;
+  $("#vBody").innerHTML=`<span class="gname" style="--g:${GC[cur.group]}">${esc(cur.group)}</span><h2>${esc(cur.title)}</h2>${content(cur)}<div class="meta">${cur.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>${cur.source?`<p class="src">Fonte: ${esc(cur.source)}</p>`:""}${cur.photo?`<details><summary>Ver foto original</summary><img class="ph" alt="Foto original" src="${cur.photo}"></details>`:""}
+  <div class="f" style="margin-top:22px;border-top:1px solid var(--line);padding-top:14px"><label for="aIns">Pedir alteração ao Claude</label><textarea id="aIns" style="min-height:80px;font-family:inherit!important" placeholder="ex.: acrescenta uma coluna com a ação do músculo; traduz os títulos; junta as duas primeiras linhas"></textarea></div>
+  <div class="row"><button id="aGo" class="pri">${apiKey()?"Alterar com o Claude":"Copiar pedido para o Claude"}</button>${apiKey()?"":`<button id="aPaste">Colar resposta</button>`}</div>`;
   show("#view");
 }
 
@@ -220,7 +228,7 @@ function parseJSON(t){
 async function importText(t,fromClaude){
   let v;try{v=parseJSON(t)}catch(e){toast("Não reconheço este texto. Copie só o bloco de código.");return false}
   if(Array.isArray(v)){let n=0;for(const c of v){await save(clean(c));n++}toast(`Importadas ${n} cábulas.`);hide();return true}
-  if(v&&typeof v==="object"){const c=clean({...v,id:undefined});edit(c,`<div class="note"><b>Reveja tudo antes de guardar.</b> Confirme os valores com a fonte.${v.doubts?"<br>Dúvidas: "+esc(v.doubts):""}</div>`);if(c.title==="Sem título")$("#fT").value="";return true}
+  if(v&&typeof v==="object"){const old=v.id&&cards.find(x=>x.id===String(v.id));const c=clean(old?{...v,id:old.id,fav:old.fav,photo:old.photo,updated:Date.now()}:{...v,id:undefined});edit(c,`<div class="note"><b>Reveja tudo antes de guardar.</b> Confirme os valores com a fonte.${v.doubts?"<br>Dúvidas: "+esc(v.doubts):""}</div>`);if(c.title==="Sem título")$("#fT").value="";return true}
   toast("Texto sem cábulas.");return false;
 }
 function download(name,text){const u=URL.createObjectURL(new Blob([text],{type:"application/json"}));const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
@@ -323,6 +331,46 @@ $("#mLink").onclick=()=>{sync(true);shut();if(history.state)history.replaceState
 $("#mUnlink").onclick=()=>{linked=false;tok=null;fileId="";["cab.linked","cab.tok","cab.file"].forEach(k=>ls(k,null));try{google.accounts.oauth2.revoke&&0}catch(e){}syncLabel("Drive",false);toast("Desligado. As cábulas continuam neste aparelho.")};
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sync(false)});
 
+// ---- Claude: pedido direto (com chave) ou copiar/colar ----
+const apiKey=()=>ls("cab.key")||"";
+const EDIT=(c,ins)=>{const{photo,...x}=c;return `Esta é uma cábula de oftalmologia em JSON. Aplica o pedido abaixo e devolve a cábula COMPLETA já alterada, no mesmo formato, mantendo o mesmo "id".
+Escreve em português europeu, com terminologia médica portuguesa. Não alteres valores que o pedido não mande alterar.
+Se acrescentares informação que não estava na cábula, ou se tiveres dúvidas, diz o quê em "doubts" para eu verificar.
+"kind": "table" usa "headers" e "rows"; "list" usa "items"; "text" usa "text". "group" exatamente um de: ${GROUPS.map(g=>g[0]).join(", ")}.
+PEDIDO: ${ins}
+CÁBULA: ${JSON.stringify(x)}
+Responde APENAS com um bloco de código JSON, sem mais nada.`};
+async function askClaude(text,imgB64){
+  const content=imgB64?[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:imgB64}},{type:"text",text}]:text;
+  const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":apiKey(),"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-sonnet-5-5",max_tokens:8000,messages:[{role:"user",content}]})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(r.status===401?"chave inválida":(j.error&&j.error.message)||("erro "+r.status));
+  return (j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
+}
+async function busy(btn,label,fn){const t=btn.textContent;btn.disabled=true;btn.textContent=label;try{await fn()}catch(e){toast("Claude: "+e.message)}finally{btn.disabled=false;btn.textContent=t}}
+$("#vBody").addEventListener("click",async e=>{
+  const ins=($("#aIns")||{}).value?.trim();
+  if(e.target.id==="aGo"){
+    if(!ins){toast("Escreva primeiro o que quer alterar.");$("#aIns").focus();return}
+    if(apiKey())busy(e.target,"A pedir ao Claude…",async()=>{await importText(await askClaude(EDIT(cur,ins)))});
+    else if(await copy(EDIT(cur,ins)))toast("Pedido copiado. Cole-o no Claude e depois toque em “Colar resposta”.");
+    else toast("Não consegui copiar o pedido.");
+  }
+  if(e.target.id==="aPaste"){let t="";try{t=await navigator.clipboard.readText()}catch(err){}if(t)importText(t);else toast("Não consegui ler o que copiou. Use ⋯ → Importar texto.")}
+});
+$("#pPick").onclick=()=>$("#fileAI").click();
+$("#fileAI").addEventListener("change",e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  const img=new Image();img.onload=()=>{
+    const cv=document.createElement("canvas"),s=Math.min(1,1600/Math.max(img.width,img.height));cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(img.src);
+    const big=cv.toDataURL("image/jpeg",.85).split(",")[1];
+    const sm=document.createElement("canvas"),k=Math.min(1,1000/Math.max(cv.width,cv.height));sm.width=Math.round(cv.width*k);sm.height=Math.round(cv.height*k);sm.getContext("2d").drawImage(cv,0,0,sm.width,sm.height);const small=sm.toDataURL("image/jpeg",.65);
+    busy($("#pPick"),"A ler a foto…",async()=>{const ok=await importText(await askClaude(PROMPT($("#pIns2").value.trim()),big));if(ok&&draft){photo=small;drawBot()}});
+  };img.onerror=()=>toast("Não consegui abrir a imagem.");img.src=URL.createObjectURL(f);
+});
+$("#mKeySave").onclick=()=>{const k=$("#mKey").value.trim();if(!k.startsWith("sk-ant-")){toast("A chave deve começar por sk-ant-");return}ls("cab.key",k);$("#mKey").value="";toast("Chave guardada neste aparelho.")};
+$("#mKeyDel").onclick=()=>{ls("cab.key",null);toast("Chave apagada.")};
+
 // ---- eventos ----
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=hide);
 $("#q").addEventListener("input",e=>{q=e.target.value;render()});
@@ -331,8 +379,8 @@ $("#list").addEventListener("click",e=>{const b=e.target.closest(".it");if(b)ope
 $("#vFav").onclick=async()=>{await save({...cur,fav:!cur.fav,updated:Date.now()});open(cur.id)};
 $("#vEdit").onclick=()=>edit(cur);
 $("#bNova").onclick=()=>edit(null);
-$("#bFoto").onclick=()=>{$("#pTx").value="";show("#foto")};
-$("#bMenu").onclick=()=>{$("#mInfo").textContent=`${cards.length} cábulas neste aparelho.`;$("#mLink").hidden=linked;$("#mUnlink").hidden=!linked;show("#menu")};
+$("#bFoto").onclick=()=>{$("#pTx").value="";$("#pDirect").hidden=!apiKey();show("#foto")};
+$("#bMenu").onclick=()=>{$("#mInfo").textContent=`${cards.length} cábulas neste aparelho.`;$("#mKey").placeholder=apiKey()?"Chave guardada (••••"+apiKey().slice(-4)+")":"sk-ant-…";$("#mLink").hidden=linked;$("#mUnlink").hidden=!linked;show("#menu")};
 document.querySelectorAll("#fK button").forEach(b=>b.onclick=()=>setKind(b.dataset.k));
 $("#fG").innerHTML=GROUPS.map(([g])=>`<option>${esc(g)}</option>`).join("");
 $("#eCancel").onclick=()=>{cards.some(c=>c.id===draft.id)?open(draft.id):hide()};
