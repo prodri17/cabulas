@@ -250,12 +250,15 @@ function getToken(interactive){
   if(!interactive)return Promise.reject(new Error("precisa de login"));
   if(!(window.google&&google.accounts&&google.accounts.oauth2))return Promise.reject(new Error("Sem ligação ao Google (está sem internet?)"));
   return new Promise((res,rej)=>{
-    tc=tc||google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:()=>{}});
+    initTC();
     tc.callback=r=>{if(r.error)return rej(new Error(r.error));tok=r.access_token;tokExp=Date.now()+(+r.expires_in||3600)*1000;ls("cab.tok",JSON.stringify([tok,tokExp]));res(tok)};
-    tc.error_callback=e=>rej(new Error(e&&e.type||"login cancelado"));
+    tc.error_callback=e=>rej(new Error(e&&e.type==="popup_failed_to_open"?"o browser bloqueou a janela de login do Google. Permita janelas pop-up para prodri17.github.io e tente outra vez.":e&&e.type==="popup_closed"?"a janela de login foi fechada.":(e&&e.type||"login cancelado")));
     tc.requestAccessToken({prompt:linked?"":"consent"});
   });
 }
+function initTC(){if(!tc&&window.google&&google.accounts&&google.accounts.oauth2)tc=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:()=>{}});return tc}
+// prepara o login logo que a biblioteca do Google carrega, para a janela abrir no próprio toque
+(function w(n){if(!initTC()&&n<40)setTimeout(()=>w(n+1),250)})(0);
 async function gfetch(url,opt={}){
   const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:"Bearer "+tok}});
   if(r.status===401){tok=null;ls("cab.tok",null);throw new Error("sessão expirada")}
@@ -304,7 +307,7 @@ async function sync(interactive){
 }
 function soon(){clearTimeout(timer);if(linked)timer=setTimeout(()=>sync(false),1500)}
 $("#bSync").onclick=()=>sync(true);
-$("#mLink").onclick=()=>{hide();sync(true)};
+$("#mLink").onclick=()=>{sync(true);shut();if(history.state)history.replaceState(null,"")};
 $("#mUnlink").onclick=()=>{linked=false;tok=null;fileId="";["cab.linked","cab.tok","cab.file"].forEach(k=>ls(k,null));try{google.accounts.oauth2.revoke&&0}catch(e){}syncLabel("Drive",false);toast("Desligado. As cábulas continuam neste aparelho.")};
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sync(false)});
 
