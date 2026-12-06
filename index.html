@@ -193,12 +193,14 @@ function render(){
   $("#list").innerHTML=l.length?l.map(c=>`<li><button class="it" data-id="${esc(c.id)}" style="--g:${GC[c.group]}"><b>${c.fav?'<span class="fav">★</span> ':""}${esc(c.title)}</b><span class="pv">${esc(preview(c))}</span><span class="meta"><span class="gname">${esc(c.group)}</span>${c.tags.slice(0,4).map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</span></button></li>`).join(""):`<li class="empty">Nada encontrado para “${esc(q)}”${grp?" em "+esc(grp):""}.</li>`;
 }
 // coluna usada para ligar fotos: a primeira que alguma legenda reconhece (ex.: "Distrofia")
-function firstCol(c){if(!c.photos.length)return -1;const caps=c.photos.map(p=>norm(p.cap).trim()).filter(Boolean);for(let i=0;i<(c.headers.length||1);i++)if(c.rows.some(r=>{const n=norm(r[i]).trim();return n&&caps.some(cp=>n.startsWith(cp)||cp.startsWith(n))}))return i;return -1}
+function firstCol(c){if(!c.photos.length)return -1;for(let i=0;i<(c.headers.length||1);i++)if(c.rows.some(r=>c.photos.some(p=>capMatch(r[i],p.cap))))return i;return -1}
 function gallery(c){if(!c.photos.length)return"";return `<h3 class="gh">Fotos (${c.photos.length})</h3><div class="gal">${c.photos.map((p,i)=>`<button class="th" data-i="${i}"><img alt="${esc(p.cap||"Foto")}" src="${p.data}"><span>${esc(p.cap||"Sem legenda")}</span></button>`).join("")}</div>`}
 // links https:// no conteúdo ficam clicáveis ("fotos ↗")
 const lk=x=>esc(x).replace(/https:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">fotos ↗</a>`);
 // fotos cuja legenda corresponde ao início de uma linha/item
-function camFor(c,x){const n=norm(x).trim();if(!n)return"";const k=c.photos.filter(p=>{const cp=norm(p.cap).trim();return cp&&(n.startsWith(cp)||cp.startsWith(n))}).length;return k?` <button class="cam" data-cap="${esc(x)}" aria-label="Ver fotos">📷${k>1?" "+k:""}</button>`:""}
+// a legenda liga-se à linha pelo nome base: antes de " · " na legenda e antes de " (" na célula
+function capMatch(cell,cap){const n=norm(cell).trim(),cp=norm(cap).trim();if(!n||!cp)return false;const cb=cp.split(" · ")[0].trim(),nb=n.split(" (")[0].trim();return n.startsWith(cp)||cp.startsWith(n)||n.startsWith(cb)||cb.startsWith(nb)&&nb.length>=3}
+function camFor(c,x){if(!norm(x).trim())return"";const k=c.photos.filter(p=>capMatch(x,p.cap)).length;return k?` <button class="cam" data-cap="${esc(x)}" aria-label="Ver fotos">📷${k>1?" "+k:""}</button>`:""}
 function content(c){
   if(c.kind==="table")return `<div class="scroll"><table><thead><tr>${c.headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${c.rows.map(r=>`<tr>${r.map((x,i)=>`<td>${lk(x)}${i===firstCol(c)?camFor(c,x):""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   if(c.kind==="list")return `<ul class="cl">${c.items.map(x=>`<li>${lk(x)}${camFor(c,x)}</li>`).join("")}</ul>`;
@@ -432,7 +434,7 @@ function lightbox(list,start){
 $("#lb").addEventListener("click",e=>{if(e.target.closest(".lbx")||e.target.id==="lb")$("#lb").hidden=true});
 $("#vBody").addEventListener("click",e=>{
   const t=e.target.closest(".th");if(t)return lightbox(cur.photos,+t.dataset.i);
-  const b=e.target.closest(".cam");if(b){const n=norm(b.dataset.cap).trim();lightbox(cur.photos.filter(p=>{const cp=norm(p.cap).trim();return cp&&(n.startsWith(cp)||cp.startsWith(n))}),0)}
+  const b=e.target.closest(".cam");if(b)lightbox(cur.photos.filter(p=>capMatch(b.dataset.cap,p.cap)),0)
 });
 $("#pCopy").onclick=async()=>{const t=PROMPT($("#pIns").value.trim());if(await copy(t))toast("Pedido copiado. Agora abra o Claude.");else{$("#pTx").value=t;toast("Não consegui copiar: selecione o texto abaixo e copie.")}};
 $("#pPaste").onclick=async()=>{let t="";try{t=await navigator.clipboard.readText()}catch(e){}if(!t){toast("Cole a resposta na caixa abaixo e toque em “Usar este texto”.");$("#pTx").focus();return}importText(t,true)};
