@@ -406,7 +406,7 @@ $("#list").addEventListener("click",e=>{const b=e.target.closest(".it");if(b)ope
 $("#vFav").onclick=async()=>{await save({...cur,fav:!cur.fav,updated:Date.now()});open(cur.id)};
 $("#vEdit").onclick=()=>edit(cur);
 $("#bNova").onclick=()=>edit(null);
-$("#bFoto").onclick=()=>{$("#pTx").value="";$("#pDirect").hidden=!apiKey();show("#foto")};
+$("#bFoto").onclick=()=>{$("#pTx").value="";$("#pIns").value="";$("#pIns2").value="";$("#pDirect").hidden=!apiKey();show("#foto")};
 $("#bMenu").onclick=()=>{$("#mInfo").textContent=`${cards.length} cábulas neste aparelho.`;$("#mKey").placeholder=apiKey()?"Chave guardada (••••"+apiKey().slice(-4)+")":"sk-ant-…";$("#mLink").hidden=linked;$("#mUnlink").hidden=!linked;show("#menu")};
 document.querySelectorAll("#fK button").forEach(b=>b.onclick=()=>setKind(b.dataset.k));
 $("#fG").innerHTML=GROUPS.map(([g])=>`<option>${esc(g)}</option>`).join("");
