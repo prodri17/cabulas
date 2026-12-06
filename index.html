@@ -54,6 +54,17 @@ th{background:var(--card);font-weight:700}
 details{margin-top:14px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mut)}
 .ph{max-width:100%;border-radius:8px;border:1px solid var(--line)}
 .fav{color:var(--acc)}
+.gh{font:600 18px/1.2 system-ui,sans-serif;margin:22px 0 8px}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.th{padding:0;display:flex;flex-direction:column;overflow:hidden;text-align:left;background:var(--card)}
+.th img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}.th span{padding:6px 8px;font-size:13px}
+.cam{min-height:32px;padding:0 8px;border-radius:8px;font-size:14px;margin-left:4px;vertical-align:middle}
+.ep{display:flex;gap:8px;align-items:center;margin:8px 0}.ep img{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none}.ep input{flex:1;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px;font-size:16px}.ep button{flex:none}
+.lb{position:fixed;inset:0;z-index:30;background:#000}.lb[hidden]{display:none}
+.lbs{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory}
+.lbs figure{flex:0 0 100%;margin:0;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.lbs img{max-width:100%;max-height:85vh;object-fit:contain}.lbs figcaption{color:#fff;font-size:16px;padding:0 16px;text-align:center}
+.lbx{position:absolute;top:10px;right:10px;z-index:2;background:rgba(255,255,255,.15);color:#fff;border:0;width:48px}
 td a,li a,.tx a{color:var(--pri);font-weight:600;white-space:nowrap}
 .f{display:grid;gap:4px;margin:12px 0}
 label{font-weight:600;font-size:15px}
@@ -79,7 +90,8 @@ ol.steps{padding-left:22px}ol.steps li{margin:8px 0}
 </div>
 <div class="fab"><button id="bFoto" class="pri">Da foto</button><button id="bNova" class="pri">+ Nova</button></div>
 <div id="toast" role="status"></div>
-<input id="fileImg" type="file" accept="image/*" hidden>
+<input id="fileImg" type="file" accept="image/*" multiple hidden>
+<div id="lb" class="lb" hidden></div>
 <input id="fileAI" type="file" accept="image/*" hidden>
 <input id="fileJson" type="file" accept="application/json,.json,.txt" hidden>
 
@@ -153,7 +165,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 const newId=()=>"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-let cards=[],q="",grp="",fav=false,cur=null,kind="table",draft=null,photo="";
+let cards=[],q="",grp="",fav=false,cur=null,kind="table",draft=null,photos=[];
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2600)}
 
 // ---- armazenamento no telemóvel (IndexedDB) ----
@@ -166,7 +178,9 @@ const metaGet=k=>tx("readonly",s=>s.get(k),"meta");
 const metaSet=(k,v)=>tx("readwrite",s=>s.put(v,k),"meta");
 let del={};// cábulas apagadas: id -> data (para o apagamento chegar aos outros aparelhos)
 
-function clean(c){c=c||{};return{id:String(c.id||newId()),title:String(c.title||"Sem título"),group:GC[c.group]?c.group:"Geral",kind:["table","list","text"].includes(c.kind)?c.kind:"text",tags:(Array.isArray(c.tags)?c.tags:[]).map(String),source:String(c.source||""),headers:(Array.isArray(c.headers)?c.headers:[]).map(String),rows:(Array.isArray(c.rows)?c.rows:[]).map(r=>(Array.isArray(r)?r:[r]).map(String)),items:(Array.isArray(c.items)?c.items:[]).map(String),text:String(c.text||""),fav:!!c.fav,photo:typeof c.photo==="string"&&c.photo.startsWith("data:image/jpeg;base64,")?c.photo:"",updated:+c.updated||Date.now()}}
+function clean(c){c=c||{};return{id:String(c.id||newId()),title:String(c.title||"Sem título"),group:GC[c.group]?c.group:"Geral",kind:["table","list","text"].includes(c.kind)?c.kind:"text",tags:(Array.isArray(c.tags)?c.tags:[]).map(String),source:String(c.source||""),headers:(Array.isArray(c.headers)?c.headers:[]).map(String),rows:(Array.isArray(c.rows)?c.rows:[]).map(r=>(Array.isArray(r)?r:[r]).map(String)),items:(Array.isArray(c.items)?c.items:[]).map(String),text:String(c.text||""),fav:!!c.fav,photos:cleanPhotos(c),updated:+c.updated||Date.now()}}
+const okImg=d=>typeof d==="string"&&d.startsWith("data:image/jpeg;base64,");
+function cleanPhotos(c){const a=(Array.isArray(c.photos)?c.photos:[]).filter(p=>p&&okImg(p.data)).map(p=>({id:String(p.id||newId()),cap:String(p.cap||""),data:p.data}));if(okImg(c.photo))a.unshift({id:newId(),cap:"Foto original",data:c.photo});return a}
 function hay(c){return norm([c.title,c.group,c.tags.join(" "),c.source,c.text,c.items.join(" "),c.headers.join(" "),c.rows.map(r=>r.join(" ")).join(" ")].join(" "))}
 function shown(){const w=norm(q).split(/\s+/).filter(Boolean);return cards.filter(c=>(!grp||c.group===grp)&&(!fav||c.fav)&&w.every(x=>hay(c).includes(x))).sort((a,b)=>(b.fav-a.fav)||a.title.localeCompare(b.title,"pt"))}
 function preview(c){if(c.kind==="table")return c.headers.join(" · ");if(c.kind==="list")return c.items.slice(0,3).join(" · ");return c.text.split("\n")[0]}
@@ -178,11 +192,16 @@ function render(){
   const l=shown();
   $("#list").innerHTML=l.length?l.map(c=>`<li><button class="it" data-id="${esc(c.id)}" style="--g:${GC[c.group]}"><b>${c.fav?'<span class="fav">★</span> ':""}${esc(c.title)}</b><span class="pv">${esc(preview(c))}</span><span class="meta"><span class="gname">${esc(c.group)}</span>${c.tags.slice(0,4).map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</span></button></li>`).join(""):`<li class="empty">Nada encontrado para “${esc(q)}”${grp?" em "+esc(grp):""}.</li>`;
 }
+// coluna usada para ligar fotos: a primeira que alguma legenda reconhece (ex.: "Distrofia")
+function firstCol(c){if(!c.photos.length)return -1;const caps=c.photos.map(p=>norm(p.cap).trim()).filter(Boolean);for(let i=0;i<(c.headers.length||1);i++)if(c.rows.some(r=>{const n=norm(r[i]).trim();return n&&caps.some(cp=>n.startsWith(cp)||cp.startsWith(n))}))return i;return -1}
+function gallery(c){if(!c.photos.length)return"";return `<h3 class="gh">Fotos (${c.photos.length})</h3><div class="gal">${c.photos.map((p,i)=>`<button class="th" data-i="${i}"><img alt="${esc(p.cap||"Foto")}" src="${p.data}"><span>${esc(p.cap||"Sem legenda")}</span></button>`).join("")}</div>`}
 // links https:// no conteúdo ficam clicáveis ("fotos ↗")
 const lk=x=>esc(x).replace(/https:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">fotos ↗</a>`);
+// fotos cuja legenda corresponde ao início de uma linha/item
+function camFor(c,x){const n=norm(x).trim();if(!n)return"";const k=c.photos.filter(p=>{const cp=norm(p.cap).trim();return cp&&(n.startsWith(cp)||cp.startsWith(n))}).length;return k?` <button class="cam" data-cap="${esc(x)}" aria-label="Ver fotos">📷${k>1?" "+k:""}</button>`:""}
 function content(c){
-  if(c.kind==="table")return `<div class="scroll"><table><thead><tr>${c.headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${c.rows.map(r=>`<tr>${r.map(x=>`<td>${lk(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-  if(c.kind==="list")return `<ul class="cl">${c.items.map(x=>`<li>${lk(x)}</li>`).join("")}</ul>`;
+  if(c.kind==="table")return `<div class="scroll"><table><thead><tr>${c.headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${c.rows.map(r=>`<tr>${r.map((x,i)=>`<td>${lk(x)}${i===firstCol(c)?camFor(c,x):""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  if(c.kind==="list")return `<ul class="cl">${c.items.map(x=>`<li>${lk(x)}${camFor(c,x)}</li>`).join("")}</ul>`;
   return `<p class="tx">${lk(c.text)}</p>`;
 }
 // o botão "voltar" do Android fecha o ecrã aberto em vez de sair da app
@@ -192,7 +211,7 @@ function hide(){if(history.state)history.back();else shut()}
 function open(id){
   cur=cards.find(c=>c.id===id);if(!cur)return hide();
   $("#vFav").textContent=cur.fav?"★":"☆";$("#vFav").classList.toggle("fav",cur.fav);
-  $("#vBody").innerHTML=`<span class="gname" style="--g:${GC[cur.group]}">${esc(cur.group)}</span><h2>${esc(cur.title)}</h2>${content(cur)}<div class="meta">${cur.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>${cur.source?`<p class="src">Fonte: ${esc(cur.source)}</p>`:""}${cur.photo?`<details><summary>Ver foto original</summary><img class="ph" alt="Foto original" src="${cur.photo}"></details>`:""}
+  $("#vBody").innerHTML=`<span class="gname" style="--g:${GC[cur.group]}">${esc(cur.group)}</span><h2>${esc(cur.title)}</h2>${content(cur)}<div class="meta">${cur.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>${cur.source?`<p class="src">Fonte: ${esc(cur.source)}</p>`:""}${gallery(cur)}
   <div class="f" style="margin-top:22px;border-top:1px solid var(--line);padding-top:14px"><label for="aIns">Pedir alteração ao Claude</label><textarea id="aIns" style="min-height:80px;font-family:inherit!important" placeholder="ex.: acrescenta uma coluna com a ação do músculo; traduz os títulos; junta as duas primeiras linhas"></textarea></div>
   <div class="row"><button id="aGo" class="pri">${apiKey()?"Alterar com o Claude":"Copiar pedido para o Claude"}</button>${apiKey()?"":`<button id="aPaste">Colar resposta</button>`}</div>`;
   show("#view");
@@ -202,18 +221,20 @@ const HINT={table:"Uma linha por linha da tabela; colunas separadas por | . A pr
 function setKind(k){kind=k;document.querySelectorAll("#fK button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k));$("#fH").textContent=HINT[k]}
 function toText(c){if(c.kind==="table")return [c.headers,...c.rows].map(r=>r.join(" | ")).join("\n");if(c.kind==="list")return c.items.join("\n");return c.text}
 function edit(c,note){
-  draft=clean(c||{group:grp||"Geral",kind:"table"});photo=draft.photo;
+  draft=clean(c||{group:grp||"Geral",kind:"table"});photos=draft.photos.map(p=>({...p}));
   $("#fT").value=c&&draft.title!=="Sem título"?draft.title:"";$("#fG").value=draft.group;setKind(draft.kind);$("#fC").value=c?toText(draft):"";$("#fTags").value=draft.tags.join(", ");$("#fS").value=draft.source;
   $("#eTop").innerHTML=note||"";
   drawBot();show("#edit");
 }
 function drawBot(){
   const exists=cards.some(x=>x.id===draft.id);
-  $("#eBot").innerHTML=`<button id="eImg" style="width:100%;margin-top:10px">${photo?"Trocar foto":"Anexar foto"}</button>`+(photo?`<details open><summary>Foto (compare com o texto)</summary><img class="ph" alt="Foto" src="${photo}"></details><button id="eNoImg" style="width:100%;margin-top:8px">Remover foto</button>`:"")+(exists?`<button class="del" id="eDel">Apagar cábula</button>`:"");
+  const lines=$("#fC").value.split("\n").map(s=>s.trim()).filter(Boolean);
+  const names=kind==="table"?lines.slice(1).map(l=>l.replace(/^\|/,"").split("|").map(s=>s.trim())).flat().filter(x=>x&&x.length<=60&&!x.startsWith("https://")&&!/^[\d.,:\-–<>≥≤%\s]+$/.test(x)):kind==="list"?lines.map(l=>l.replace(/^([-•*]|\d+[.)])\s*/,"").split(/[:—–-]\s/)[0]):[];
+  $("#eBot").innerHTML=`<h3 class="gh">Fotos (${photos.length})</h3><p class="hint">Dê a cada foto a legenda da linha a que pertence (ex.: o nome da distrofia). Essa linha ganha o botão 📷.</p><datalist id="capList">${[...new Set(names)].map(n=>`<option value="${esc(n)}">`).join("")}</datalist>`+photos.map((p,i)=>`<div class="ep"><img alt="" src="${p.data}"><input list="capList" data-cap="${i}" value="${esc(p.cap)}" placeholder="Legenda"><button data-rm="${i}" aria-label="Remover foto">✕</button></div>`).join("")+`<button id="eImg" style="width:100%;margin-top:10px">+ Adicionar fotos</button>`+(exists?`<button class="del" id="eDel">Apagar cábula</button>`:"");
 }
 function readForm(){
   const lines=$("#fC").value.split("\n").map(s=>s.trim()).filter(Boolean);
-  const c={...draft,title:$("#fT").value.trim()||"Sem título",group:$("#fG").value,kind,tags:$("#fTags").value.split(",").map(s=>s.trim()).filter(Boolean),source:$("#fS").value.trim(),photo,updated:Date.now(),headers:[],rows:[],items:[],text:""};
+  const c={...draft,title:$("#fT").value.trim()||"Sem título",group:$("#fG").value,kind,tags:$("#fTags").value.split(",").map(s=>s.trim()).filter(Boolean),source:$("#fS").value.trim(),photos,updated:Date.now(),headers:[],rows:[],items:[],text:""};
   if(kind==="table"){const t=lines.map(l=>l.replace(/^\||\|$/g,"").split("|").map(s=>s.trim())).filter(r=>!r.every(x=>/^:?-{2,}:?$/.test(x)));c.headers=t[0]||[];c.rows=t.slice(1)}
   else if(kind==="list")c.items=lines.map(l=>l.replace(/^([-•*]|\d+[.)])\s*/,""));
   else c.text=$("#fC").value.trim();
@@ -231,7 +252,7 @@ function parseJSON(t){
 async function importText(t,fromClaude){
   let v;try{v=parseJSON(t)}catch(e){toast("Não reconheço este texto. Copie só o bloco de código.");return false}
   if(Array.isArray(v)){let n=0;for(const c of v){await save(clean(c));n++}toast(`Importadas ${n} cábulas.`);hide();return true}
-  if(v&&typeof v==="object"){const old=v.id&&cards.find(x=>x.id===String(v.id));const c=clean(old?{...v,id:old.id,fav:old.fav,photo:old.photo,updated:Date.now()}:{...v,id:undefined});edit(c,`<div class="note"><b>Reveja tudo antes de guardar.</b> Confirme os valores com a fonte.${v.doubts?"<br>Dúvidas: "+esc(v.doubts):""}</div>`);if(c.title==="Sem título")$("#fT").value="";return true}
+  if(v&&typeof v==="object"){const old=v.id&&cards.find(x=>x.id===String(v.id));const c=clean(old?{...v,id:old.id,fav:old.fav,photos:old.photos,updated:Date.now()}:{...v,id:undefined});edit(c,`<div class="note"><b>Reveja tudo antes de guardar.</b> Confirme os valores com a fonte.${v.doubts?"<br>Dúvidas: "+esc(v.doubts):""}</div>`);if(c.title==="Sem título")$("#fT").value="";return true}
   toast("Texto sem cábulas.");return false;
 }
 function download(name,text){const u=URL.createObjectURL(new Blob([text],{type:"application/json"}));const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
@@ -336,7 +357,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 
 // ---- Claude: pedido direto (com chave) ou copiar/colar ----
 const apiKey=()=>ls("cab.key")||"";
-const EDIT=(c,ins)=>{const{photo,...x}=c;return `Esta é uma cábula de oftalmologia em JSON. Aplica o pedido abaixo e devolve a cábula COMPLETA já alterada, no mesmo formato, mantendo o mesmo "id".
+const EDIT=(c,ins)=>{const{photos:_p,...x}=c;return `Esta é uma cábula de oftalmologia em JSON. Aplica o pedido abaixo e devolve a cábula COMPLETA já alterada, no mesmo formato, mantendo o mesmo "id".
 Escreve em português europeu, com terminologia médica portuguesa. Não alteres valores que o pedido não mande alterar.
 Se acrescentares informação que não estava na cábula, ou se tiveres dúvidas, diz o quê em "doubts" para eu verificar.
 "kind": "table" usa "headers" e "rows"; "list" usa "items"; "text" usa "text". "group" exatamente um de: ${GROUPS.map(g=>g[0]).join(", ")}.
@@ -368,7 +389,7 @@ $("#fileAI").addEventListener("change",e=>{
     const cv=document.createElement("canvas"),s=Math.min(1,1600/Math.max(img.width,img.height));cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(img.src);
     const big=cv.toDataURL("image/jpeg",.85).split(",")[1];
     const sm=document.createElement("canvas"),k=Math.min(1,1000/Math.max(cv.width,cv.height));sm.width=Math.round(cv.width*k);sm.height=Math.round(cv.height*k);sm.getContext("2d").drawImage(cv,0,0,sm.width,sm.height);const small=sm.toDataURL("image/jpeg",.65);
-    busy($("#pPick"),"A ler a foto…",async()=>{const ok=await importText(await askClaude(PROMPT($("#pIns2").value.trim()),big));if(ok&&draft){photo=small;drawBot()}});
+    busy($("#pPick"),"A ler a foto…",async()=>{const ok=await importText(await askClaude(PROMPT($("#pIns2").value.trim()),big));if(ok&&draft){photos=[{id:newId(),cap:"Foto original",data:small}];drawBot()}});
   };img.onerror=()=>toast("Não consegui abrir a imagem.");img.src=URL.createObjectURL(f);
 });
 $("#mKeySave").onclick=()=>{const k=$("#mKey").value.trim();if(!k.startsWith("sk-ant-")){toast("A chave deve começar por sk-ant-");return}ls("cab.key",k);$("#mKey").value="";toast("Chave guardada neste aparelho.")};
@@ -388,16 +409,29 @@ document.querySelectorAll("#fK button").forEach(b=>b.onclick=()=>setKind(b.datas
 $("#fG").innerHTML=GROUPS.map(([g])=>`<option>${esc(g)}</option>`).join("");
 $("#eCancel").onclick=()=>{cards.some(c=>c.id===draft.id)?open(draft.id):hide()};
 $("#eSave").onclick=async()=>{const c=readForm();await save(c);open(c.id);toast("Guardada.")};
+$("#eBot").addEventListener("input",e=>{const i=e.target.dataset.cap;if(i!==undefined&&photos[+i])photos[+i].cap=e.target.value});
 $("#eBot").addEventListener("click",e=>{
   const id=e.target.id;
   if(id==="eImg")$("#fileImg").click();
-  else if(id==="eNoImg"){photo="";drawBot()}
+  else if(e.target.dataset.rm){photos.splice(+e.target.dataset.rm,1);drawBot()}
   else if(id==="eDel"){if(e.target.dataset.ok){remove(draft.id);hide()}else{e.target.dataset.ok=1;e.target.textContent="Toque outra vez para apagar"}}
 });
-$("#fileImg").addEventListener("change",e=>{
-  const f=e.target.files[0];e.target.value="";if(!f)return;
-  const img=new Image();img.onload=()=>{const s=Math.min(1,1000/Math.max(img.width,img.height));const cv=document.createElement("canvas");cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(img.src);photo=cv.toDataURL("image/jpeg",.65);drawBot()};
-  img.onerror=()=>toast("Não consegui abrir a imagem.");img.src=URL.createObjectURL(f);
+function shrink(f){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,900/Math.max(img.width,img.height));const cv=document.createElement("canvas");cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(img.src);res(cv.toDataURL("image/jpeg",.62))};img.onerror=rej;img.src=URL.createObjectURL(f)})}
+$("#fileImg").addEventListener("change",async e=>{
+  const fs=[...e.target.files];e.target.value="";let bad=0;
+  for(const f of fs){try{photos.push({id:newId(),cap:"",data:await shrink(f)})}catch(err){bad++}}
+  drawBot();if(bad)toast(`${bad} imagem(ns) não abriram.`);
+  const last=document.querySelector('#eBot input[data-cap="'+(photos.length-1)+'"]');if(last)last.focus();
+});
+// visualizador de fotos
+function lightbox(list,start){
+  $("#lb").innerHTML=`<button class="lbx" aria-label="Fechar">✕</button><div class="lbs">${list.map(p=>`<figure><img alt="${esc(p.cap)}" src="${p.data}"><figcaption>${esc(p.cap)}</figcaption></figure>`).join("")}</div>`;
+  $("#lb").hidden=false;const s=$("#lb .lbs");s.scrollLeft=s.clientWidth*(start||0);
+}
+$("#lb").addEventListener("click",e=>{if(e.target.closest(".lbx")||e.target.id==="lb")$("#lb").hidden=true});
+$("#vBody").addEventListener("click",e=>{
+  const t=e.target.closest(".th");if(t)return lightbox(cur.photos,+t.dataset.i);
+  const b=e.target.closest(".cam");if(b){const n=norm(b.dataset.cap).trim();lightbox(cur.photos.filter(p=>{const cp=norm(p.cap).trim();return cp&&(n.startsWith(cp)||cp.startsWith(n))}),0)}
 });
 $("#pCopy").onclick=async()=>{const t=PROMPT($("#pIns").value.trim());if(await copy(t))toast("Pedido copiado. Agora abra o Claude.");else{$("#pTx").value=t;toast("Não consegui copiar: selecione o texto abaixo e copie.")}};
 $("#pPaste").onclick=async()=>{let t="";try{t=await navigator.clipboard.readText()}catch(e){}if(!t){toast("Cole a resposta na caixa abaixo e toque em “Usar este texto”.");$("#pTx").focus();return}importText(t,true)};
