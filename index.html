@@ -54,6 +54,7 @@ th{background:var(--card);font-weight:700}
 details{margin-top:14px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mut)}
 .ph{max-width:100%;border-radius:8px;border:1px solid var(--line)}
 .fav{color:var(--acc)}
+td a,li a,.tx a{color:var(--pri);font-weight:600;white-space:nowrap}
 .f{display:grid;gap:4px;margin:12px 0}
 label{font-weight:600;font-size:15px}
 .f input,.f select,.f textarea,.big{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;font-size:16px}
@@ -177,10 +178,12 @@ function render(){
   const l=shown();
   $("#list").innerHTML=l.length?l.map(c=>`<li><button class="it" data-id="${esc(c.id)}" style="--g:${GC[c.group]}"><b>${c.fav?'<span class="fav">★</span> ':""}${esc(c.title)}</b><span class="pv">${esc(preview(c))}</span><span class="meta"><span class="gname">${esc(c.group)}</span>${c.tags.slice(0,4).map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</span></button></li>`).join(""):`<li class="empty">Nada encontrado para “${esc(q)}”${grp?" em "+esc(grp):""}.</li>`;
 }
+// links https:// no conteúdo ficam clicáveis ("fotos ↗")
+const lk=x=>esc(x).replace(/https:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">fotos ↗</a>`);
 function content(c){
-  if(c.kind==="table")return `<div class="scroll"><table><thead><tr>${c.headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${c.rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-  if(c.kind==="list")return `<ul class="cl">${c.items.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
-  return `<p class="tx">${esc(c.text)}</p>`;
+  if(c.kind==="table")return `<div class="scroll"><table><thead><tr>${c.headers.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${c.rows.map(r=>`<tr>${r.map(x=>`<td>${lk(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  if(c.kind==="list")return `<ul class="cl">${c.items.map(x=>`<li>${lk(x)}</li>`).join("")}</ul>`;
+  return `<p class="tx">${lk(c.text)}</p>`;
 }
 // o botão "voltar" do Android fecha o ecrã aberto em vez de sair da app
 function show(s){if(!history.state)history.pushState({sheet:1},"");document.querySelectorAll(".sheet").forEach(e=>e.classList.toggle("on","#"+e.id===s))}
