@@ -54,6 +54,7 @@ th{background:var(--card);font-weight:700}
 details{margin-top:14px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mut)}
 .ph{max-width:100%;border-radius:8px;border:1px solid var(--line)}
 .fav{color:var(--acc)}
+#bSync.warn{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
 .gh{font:600 18px/1.2 system-ui,sans-serif;margin:22px 0 8px}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
 .th{padding:0;display:flex;flex-direction:column;overflow:hidden;text-align:left;background:var(--card)}
@@ -278,7 +279,7 @@ const SCOPE="https://www.googleapis.com/auth/drive.file";
 const FILE="cabulas.json",API="https://www.googleapis.com/drive/v3/files",UP="https://www.googleapis.com/upload/drive/v3/files";
 let tok=null,tokExp=0,tc=null,linked=false,fileId="",syncing=false,again=false,timer=0;
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}}
-function syncLabel(t,on){$("#bSync").textContent=t;$("#bSync").setAttribute("aria-pressed",!!on)}
+function syncLabel(t,on){$("#bSync").textContent=t;$("#bSync").classList.toggle("warn",/entrar|⚠/.test(t));$("#bSync").setAttribute("aria-pressed",!!on)}
 function getToken(interactive){
   if(tok&&Date.now()<tokExp-60000)return Promise.resolve(tok);
   if(!interactive)return Promise.reject(new Error("precisa de login"));
@@ -348,7 +349,8 @@ async function sync(interactive){
     if(!linked){linked=true;ls("cab.linked","1")}
     const d=new Date();syncLabel("Drive ✓ "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"),true);
   }catch(e){
-    syncLabel(tok?"Drive ⚠":"Drive: entrar",false);
+    const valid=tok&&Date.now()<tokExp-60000;
+    syncLabel(valid?"Drive ⚠":"Drive: entrar",false);if(!valid)$("#bSync").title="O acesso ao Google expirou: toque para voltar a entrar";
     if(interactive)toast("Não sincronizou: "+e.message);
   }finally{syncing=false;if(again){again=false;sync(false)}}
 }
@@ -447,7 +449,7 @@ $("#mEx").onclick=async()=>{for(const s of SAMPLES)await save(clean(s));toast("E
 window.addEventListener("popstate",shut);
 
 // ---- arranque ----
-linked=ls("cab.linked")==="1";fileId=ls("cab.file")||"";try{const t=JSON.parse(ls("cab.tok")||"null");if(t){tok=t[0];tokExp=t[1]}}catch(e){}
+linked=ls("cab.linked")==="1";fileId=ls("cab.file")||"";try{const t=JSON.parse(ls("cab.tok")||"null");if(t&&Date.now()<t[1]-60000){tok=t[0];tokExp=t[1]}}catch(e){}
 if(location.hash.includes("error=")){history.replaceState(null,"",location.pathname);setTimeout(()=>toast("O Google recusou o login. Veja se o endereço da app está autorizado na Google Cloud."),500)}
 fromRedirect();
 syncLabel(linked?"Drive":"Ligar Drive",false);
