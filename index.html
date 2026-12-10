@@ -138,7 +138,7 @@ ol.steps{padding-left:22px}ol.steps li{margin:8px 0}
   <div class="body">
     <h2>Google Drive</h2>
     <p id="mDrive">As cábulas ficam no ficheiro <b>cabulas.json</b> do seu Google Drive e neste aparelho (para funcionar sem internet).</p>
-    <div class="row"><button id="mLink" class="pri">Ligar ao Google Drive</button><button id="mUnlink">Desligar</button></div>
+    <div class="row"><button id="mLink" class="pri">Ligar ao Google Drive</button><button id="mRedir">Entrar sem janela (ativa a ligação automática)</button><button id="mUnlink">Desligar</button></div>
     <h2 style="margin-top:24px">Claude direto (opcional)</h2>
     <p class="hint">Com uma chave da API da Anthropic (console.anthropic.com, paga à parte, cêntimos por pedido), as alterações e as fotos são feitas pelo Claude sem sair da app. A chave fica só neste aparelho. Sem chave, a app copia o pedido para colar no Claude.</p>
     <div class="f"><label for="mKey">Chave da API</label><input id="mKey" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
@@ -292,16 +292,28 @@ function getToken(interactive){
   });
 }
 // sem janela pop-up: vai à página de login do Google e volta à app com o acesso
-function redirectLogin(){
-  const p=new URLSearchParams({client_id:CLIENT_ID,redirect_uri:location.origin+location.pathname,response_type:"token",scope:SCOPE,include_granted_scopes:"true",prompt:"select_account",state:"cabulas"});
-  location.href="https://accounts.google.com/o/oauth2/v2/auth?"+p;
+function redirectLogin(silent){
+  const o={client_id:CLIENT_ID,redirect_uri:location.origin+location.pathname,response_type:"token",scope:SCOPE,include_granted_scopes:"true",prompt:silent?"none":"select_account",state:silent?"cabulas-auto":"cabulas"};
+  if(ls("cab.hint"))o.login_hint=ls("cab.hint");
+  location.href="https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams(o);
 }
+// entrada automática, sem ecrã nem toque: só depois de um login por redirecionamento ter funcionado uma vez
+function autoLogin(){
+  if(!linked||!ls("cab.redirOK")||!navigator.onLine)return false;
+  if(tok&&Date.now()<tokExp-60000)return false;
+  if(document.querySelector(".sheet.on"))return false;// não sair a meio de uma edição
+  let last=0;try{last=+sessionStorage.getItem("cab.autoAt")||0}catch(e){}
+  if(Date.now()-last<5*60000)return false;// evita repetições em ciclo
+  try{sessionStorage.setItem("cab.autoAt",Date.now())}catch(e){}
+  redirectLogin(true);return true;
+}
+async function rememberEmail(){try{const j=await (await gfetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)")).json();if(j.user&&j.user.emailAddress)ls("cab.hint",j.user.emailAddress)}catch(e){}}
 function fromRedirect(){
   if(!location.hash.includes("access_token="))return false;
   const p=new URLSearchParams(location.hash.slice(1));history.replaceState(null,"",location.pathname);
-  if(p.get("state")!=="cabulas")return false;
+  if(!["cabulas","cabulas-auto"].includes(p.get("state")))return false;
   tok=p.get("access_token");tokExp=Date.now()+(+p.get("expires_in")||3600)*1000;ls("cab.tok",JSON.stringify([tok,tokExp]));
-  linked=true;ls("cab.linked","1");return true;
+  linked=true;ls("cab.linked","1");ls("cab.redirOK","1");return true;
 }
 function initTC(){if(!tc&&window.google&&google.accounts&&google.accounts.oauth2)tc=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPE,callback:()=>{}});return tc}
 // prepara o login logo que a biblioteca do Google carrega, para a janela abrir no próprio toque
@@ -347,6 +359,7 @@ async function sync(interactive){
     cards=m.cards;
     if(JSON.stringify(cards.map(c=>[c.id,c.updated]).sort())!==before){render();if(cur&&$("#view").classList.contains("on"))open(cur.id)}
     if(!linked){linked=true;ls("cab.linked","1")}
+    if(!ls("cab.hint"))rememberEmail();
     const d=new Date();syncLabel("Drive ✓ "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"),true);
   }catch(e){
     const valid=tok&&Date.now()<tokExp-60000;
@@ -357,8 +370,9 @@ async function sync(interactive){
 function soon(){clearTimeout(timer);if(linked)timer=setTimeout(()=>sync(false),1500)}
 $("#bSync").onclick=()=>sync(true);
 $("#mLink").onclick=()=>{sync(true);shut();if(history.state)history.replaceState(null,"")};
-$("#mUnlink").onclick=()=>{linked=false;tok=null;fileId="";["cab.linked","cab.tok","cab.file"].forEach(k=>ls(k,null));try{google.accounts.oauth2.revoke&&0}catch(e){}syncLabel("Drive",false);toast("Desligado. As cábulas continuam neste aparelho.")};
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")sync(false)});
+$("#mRedir").onclick=()=>{ls("cab.linked","1");redirectLogin(false)};
+$("#mUnlink").onclick=()=>{linked=false;tok=null;fileId="";["cab.linked","cab.tok","cab.file","cab.redirOK"].forEach(k=>ls(k,null));try{google.accounts.oauth2.revoke&&0}catch(e){}syncLabel("Drive",false);toast("Desligado. As cábulas continuam neste aparelho.")};
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!autoLogin())sync(false)});
 
 // ---- Claude: pedido direto (com chave) ou copiar/colar ----
 const apiKey=()=>ls("cab.key")||"";
@@ -409,7 +423,7 @@ $("#vFav").onclick=async()=>{await save({...cur,fav:!cur.fav,updated:Date.now()}
 $("#vEdit").onclick=()=>edit(cur);
 $("#bNova").onclick=()=>edit(null);
 $("#bFoto").onclick=()=>{$("#pTx").value="";$("#pIns").value="";$("#pIns2").value="";$("#pDirect").hidden=!apiKey();show("#foto")};
-$("#bMenu").onclick=()=>{$("#mInfo").textContent=`${cards.length} cábulas neste aparelho.`;$("#mKey").placeholder=apiKey()?"Chave guardada (••••"+apiKey().slice(-4)+")":"sk-ant-…";$("#mLink").hidden=linked;$("#mUnlink").hidden=!linked;show("#menu")};
+$("#bMenu").onclick=()=>{$("#mInfo").textContent=`${cards.length} cábulas neste aparelho.`;$("#mKey").placeholder=apiKey()?"Chave guardada (••••"+apiKey().slice(-4)+")":"sk-ant-…";$("#mLink").hidden=linked;$("#mUnlink").hidden=!linked;$("#mRedir").hidden=!!ls("cab.redirOK");show("#menu")};
 document.querySelectorAll("#fK button").forEach(b=>b.onclick=()=>setKind(b.dataset.k));
 $("#fG").innerHTML=GROUPS.map(([g])=>`<option>${esc(g)}</option>`).join("");
 $("#eCancel").onclick=()=>{cards.some(c=>c.id===draft.id)?open(draft.id):hide()};
@@ -450,10 +464,10 @@ window.addEventListener("popstate",shut);
 
 // ---- arranque ----
 linked=ls("cab.linked")==="1";fileId=ls("cab.file")||"";try{const t=JSON.parse(ls("cab.tok")||"null");if(t&&Date.now()<t[1]-60000){tok=t[0];tokExp=t[1]}}catch(e){}
-if(location.hash.includes("error=")){history.replaceState(null,"",location.pathname);setTimeout(()=>toast("O Google recusou o login. Veja se o endereço da app está autorizado na Google Cloud."),500)}
+if(location.hash.includes("error=")){const auto=location.hash.includes("state=cabulas-auto");history.replaceState(null,"",location.pathname);if(!auto)setTimeout(()=>toast("O Google recusou o login. Veja se o endereço da app está autorizado na Google Cloud."),500)}
 fromRedirect();
 syncLabel(linked?"Drive":"Ligar Drive",false);
-Promise.all([dbAll(),metaGet("del")]).then(([a,d])=>{cards=(a||[]).map(clean);del=d||{};render();sync(false)}).catch(e=>{$("#list").innerHTML=`<li class="empty">Não consegui abrir o armazenamento do telemóvel.</li>`});
+Promise.all([dbAll(),metaGet("del")]).then(([a,d])=>{cards=(a||[]).map(clean);del=d||{};render();if(!autoLogin())sync(false)}).catch(e=>{$("#list").innerHTML=`<li class="empty">Não consegui abrir o armazenamento do telemóvel.</li>`});
 render();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
